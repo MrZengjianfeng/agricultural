@@ -23,9 +23,11 @@
       anchor="{{anchor}}"
       loading="{{loading}}"
       has-more="{{hasMore}}"
+      refreshing="{{refreshing}}"
       bind:select="onGoods"
       bind:add="onAdd"
       bind:loadmore="onLoadMore"
+      bind:refresh="onRefresh"
     />
   </view>
   <!-- 底部导航，当前页为分类 -->

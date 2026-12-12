@@ -172,6 +172,7 @@ function attachGoodsImages(
  * 顶栏标题、搜索、左侧菜单、右侧商品和底部导航拼在这一页。
  * 左侧分类来自分类列表，右侧分组来自商品游标分页的 list。
  * 右侧滑到底时用当前 page、pageSize、cursor 继续请求，把下一页按分组 id 并进已有列表。
+ * 右侧下拉时回到第 1 页并清空 cursor，用本次 list 替换当前分组。
  */
 Component({
   behaviors: [navLayout],
@@ -194,6 +195,8 @@ Component({
     loading: false,
     /** 接口返回的 hasMore。为 true 时右侧还能上拉。 */
     hasMore: false,
+    /** 右侧下拉刷新进行中。为 true 时保持刷新动画，结束后置回 false。 */
+    refreshing: false,
   },
   methods: {
     /**
@@ -202,7 +205,7 @@ Component({
      * @param query 页面查询参数
      */
     onLoad(query: Record<string, string | undefined>) {
-      this.loadCategories("");
+      this.loadCategories(null);
     },
     /**
      * 点击左侧分类。
@@ -214,7 +217,7 @@ Component({
       if (!Number.isFinite(selectId)) {
         return;
       }
-
+      // prettier-ignore
       this.setData({
         currentId: selectId,
         groups: [],
@@ -223,8 +226,10 @@ Component({
         cursor: undefined,
         hasMore: false,
         loading: true,
+        refreshing: false,
+      },()=>{
+        this.loadGoods();
       });
-      this.loadGoods();
     },
     /**
      * 拉取左侧分类。
@@ -234,7 +239,7 @@ Component({
      * 请求失败时 request 已经提示，这里保持当前列表。
      * @param nameLike 分类名称关键字
      */
-    loadCategories(nameLike: string) {
+    loadCategories(nameLike: string | null) {
       this.setData({
         groups: [],
         anchor: "",
@@ -242,13 +247,14 @@ Component({
         cursor: undefined,
         hasMore: false,
         loading: true,
+        refreshing: false,
       });
+      // prettier-ignore
       fetchCategoryList({
         nameLike,
         isDisabled: 0,
         isDelete: 0,
-      })
-        .then((res: unknown) => {
+      }).then((res: unknown) => {
           const categories: CategoryListItem[] = Array.isArray(res) ? res : [];
           const first = categories[0];
           const currentId = first && first.atom ? first.atom.id : null;
@@ -257,13 +263,13 @@ Component({
             currentId,
           });
           this.loadGoods();
-        })
-        .catch(() => {});
+        }).catch(() => {});
     },
     /**
      * 用外面组好的参数请求右侧分组，这里只处理返回数据。
      * 返回取 data.cursor、data.list、data.hasMore。cursor 留给下一页，list 作为分组。
-     * 按 list 里的 id 拼接：已有分组就把本次 goods 接进该组，没有就新增一组。
+     * 下拉刷新时用本次 list 替换 groups，上拉加载仍按分组 id 拼接。
+     * 已有这个 id，就把本次 goods 接到该组后面；没有就新增一组。
      * hasMore 为 false 时不再上拉。
      * 封面先补上传地址，http 再下到本地后显示。
      * 分类已经切走时丢掉这次结果。请求失败时 request 已经提示。
@@ -278,7 +284,6 @@ Component({
       };
       fetchGoodsCursorPage(params)
         .then((res: unknown) => {
-          console.log("res==", res);
           if (Number(this.data.currentId) !== params.categoryId) {
             return {
               list: [],
@@ -294,15 +299,18 @@ Component({
           }));
         })
         .then((payload) => {
+          // prettier-ignore
+          const groups = this.data.refreshing ? payload.list || [] : mergeGoodsGroups(this.data.groups, payload.list || []);
           this.setData({
-            groups: mergeGoodsGroups(this.data.groups, payload.list || []),
+            groups,
             cursor: payload.cursor || undefined,
             hasMore: payload.hasMore,
             loading: false,
+            refreshing: false,
           });
         })
         .catch(() => {
-          this.setData({ loading: false });
+          this.setData({ loading: false, refreshing: false });
         });
     },
     /**
@@ -311,18 +319,50 @@ Component({
      */
     onLoadMore() {
       const categoryId = Number(this.data.currentId);
-      if (
-        !Number.isFinite(categoryId) ||
-        this.data.loading ||
-        !this.data.hasMore
-      ) {
+      // prettier-ignore
+      if (!Number.isFinite(categoryId) || this.data.loading || this.data.refreshing || !this.data.hasMore) {
         return;
       }
+      // prettier-ignore
       this.setData({
         loading: true,
         page: this.data.page + 1,
+      },() => { 
+        this.loadGoods();
       });
-      this.loadGoods();
+    },
+    /**
+     * 右侧下拉刷新。
+     * 页码回到 1，cursor 清成空字符串，再按当前分类请求第一页。
+     * setData 会忽略 undefined，空字符串才能把上一页游标清掉；请求时再当成没有 cursor。
+     * 返回的 list 替换当前分组，不和已加载的后续页拼接。
+     * 刷新动画保持到这次请求结束。
+     */
+    onRefresh() {
+      const categoryId = Number(this.data.currentId);
+      // prettier-ignore
+      if (!Number.isFinite(categoryId)) {
+         // prettier-ignore
+        this.setData({ 
+          refreshing: true
+         }, () => {
+          this.setData({ refreshing: false });
+        });
+        return;
+      }
+      if (this.data.refreshing) {
+        return;
+      }
+      // prettier-ignore
+      this.setData({
+          refreshing: true,
+          loading: true,
+          page: 1,
+          cursor: "",
+        },() => {
+          this.loadGoods();
+        },
+      );
     },
     /**
      * 搜索分类。

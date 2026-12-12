@@ -8,11 +8,13 @@
  * - anchor 要滚到的节点 id。页面切换分类时先清空再写入，才能重复滚回顶部
  * - loading 正在请求商品
  * - hasMore 接口返回的 hasMore，为 true 时还能上拉
+ * - refreshing 页面正在刷新。变回 false 时收起下拉动画
  *
  * 事件：
  * - select 点击商品行时触发，detail.item 为该商品
  * - add 点击加号时触发，detail.item 为该商品
  * - loadmore 列表滚到底时触发，页面据此请求下一页
+ * - refresh 下拉刷新时触发，页面据此回到第一页重新请求
  */
 Component({
   properties: {
@@ -36,6 +38,26 @@ Component({
       type: Boolean,
       value: false,
     },
+    /** 页面正在刷新。变回 false 时收起下拉动画。 */
+    refreshing: {
+      type: Boolean,
+      value: false,
+    },
+  },
+  data: {
+    /** 下拉刷新动画。在刷新回调里立刻打开，避免松手后马上回弹。 */
+    triggered: false,
+  },
+  observers: {
+    /**
+     * 页面刷新结束时收起动画。
+     * @param refreshing 页面是否还在刷新
+     */
+    refreshing(refreshing: boolean) {
+      if (!refreshing && this.data.triggered) {
+        this.setData({ triggered: false });
+      }
+    },
   },
   methods: {
     /**
@@ -57,6 +79,17 @@ Component({
      */
     onScrollToLower() {
       this.triggerEvent('loadmore')
+    },
+    /**
+     * 下拉刷新。先打开动画，再交给页面回到第一页重新请求。
+     * 动画在页面把 refreshing 置回 false 后收起。
+     */
+    onRefresh() {
+      if (this.data.triggered) {
+        return
+      }
+      this.setData({ triggered: true })
+      this.triggerEvent('refresh')
     },
   },
 })

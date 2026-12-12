@@ -6,6 +6,11 @@
   show-scrollbar="{{false}}"
   scroll-into-view="{{anchor}}"
   lower-threshold="120"
+  refresher-enabled
+  refresher-default-style="black"
+  refresher-background="#ffffff"
+  refresher-triggered="{{triggered}}"
+  bindrefresherrefresh="onRefresh"
   bindscrolltolower="onScrollToLower"
 >
   <block wx:if="{{groups.length}}">
@@ -24,7 +29,7 @@
     </view>
     <!-- 上拉状态：请求中、还能继续、或已经到底 -->
     <view class="more">
-      <text wx:if="{{loading}}">加载中</text>
+      <text wx:if="{{loading && !refreshing}}">加载中</text>
       <text wx:elif="{{hasMore}}">上拉加载更多</text>
       <text wx:else>没有更多了</text>
     </view>
