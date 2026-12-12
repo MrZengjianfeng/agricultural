@@ -40,3 +40,28 @@ export function toUploadDisplayUrl(url: string): string {
   const base = BASE_URL.trim().replace(/\/$/, "");
   return `${base}/api/uploads/${path.replace(/^\//, "")}`;
 }
+
+/**
+ * 真机 image 不加载未配置 downloadFile 域名的 http 地址。
+ * 先下到临时文件，再用本地路径显示。https 原样返回；下载失败时仍用原地址。
+ */
+export function resolveImage(url: string): Promise<string> {
+  if (!/^http:\/\//i.test(url)) {
+    return Promise.resolve(url);
+  }
+  return new Promise((resolve) => {
+    wx.downloadFile({
+      url,
+      success(res) {
+        if (res.statusCode === 200 && res.tempFilePath) {
+          resolve(res.tempFilePath);
+          return;
+        }
+        resolve(url);
+      },
+      fail() {
+        resolve(url);
+      },
+    });
+  });
+}

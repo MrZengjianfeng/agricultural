@@ -1,126 +1,12 @@
 import { farmGoods, freshGoods, FLASH_SECONDS } from "../../data/home";
 import { fetchBannerList, fetchCategoryInHome } from "../../services/api";
+import { GoodsItem, HomeBanner, HomeCategory } from "../../types/home";
 import { addCartCount, getCartCount } from "../../utils/cart";
-import { toUploadDisplayUrl } from "../../utils/util";
+import { isHomeBanner, isHomeCategory } from "../../utils/home";
+import { resolveImage, toUploadDisplayUrl } from "../../utils/util";
 
 /** 配送地址可选项，点击顶栏地址后在操作菜单中展示。 */
 const LOCATIONS = ["杭州·西湖", "杭州·滨江", "杭州·余杭", "上海·浦东"];
-
-/** 商品点击提示所需的最少字段。 */
-interface GoodsItem {
-  /** 商品名称。 */
-  name: string;
-  /** 现价，不带人民币符号。 */
-  price: string;
-}
-
-/** /api/banner/getList 返回的 data[].atom。 */
-interface HomeBannerAtom {
-  createId: number;
-  createTime: string;
-  endTime: string;
-  id: number;
-  image: string;
-  isDelete: number;
-  isDisabled: number;
-  linkId: number | null;
-  linkType: number;
-  linkUrl: string | null;
-  remark: string;
-  sort: number;
-  startTime: string;
-  updateId: number;
-  updateTime: string;
-}
-
-/** /api/banner/getList 返回的 data 项。 */
-interface HomeBanner {
-  /** 轮播唯一键，取 atom.id，给 wx:key 用。 */
-  id: number;
-  atom: HomeBannerAtom;
-  createName: string;
-  isDeleteName: string;
-  isDisabledName: string;
-  linkTypeName: string;
-  updateName: string;
-}
-
-/** /api/category/getCategoryInHome 返回的 data[].atom。 */
-interface HomeCategoryAtom {
-  createId: number;
-  createTime: string;
-  id: number;
-  image: string;
-  isDisabled: number;
-  isHome: number;
-  name: string;
-  sort: number;
-  updateId: number;
-  updateTime: string;
-}
-
-/** /api/category/getCategoryInHome 返回的 data 项。 */
-interface HomeCategory {
-  /** 分类唯一键，取 atom.id，给 wx:key 用。 */
-  id: number;
-  atom: HomeCategoryAtom;
-  createName: string;
-  isDisabledName: string;
-  isHomeName: string;
-  updateName: string;
-}
-
-function isHomeBanner(value: unknown): value is HomeBanner {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const atom = (value as HomeBanner).atom;
-  return (
-    !!atom &&
-    typeof atom === "object" &&
-    typeof atom.image === "string" &&
-    !!atom.image.trim()
-  );
-}
-
-function isHomeCategory(value: unknown): value is HomeCategory {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const atom = (value as HomeCategory).atom;
-  return (
-    !!atom &&
-    typeof atom === "object" &&
-    typeof atom.name === "string" &&
-    !!atom.name.trim() &&
-    typeof atom.image === "string"
-  );
-}
-
-/**
- * 真机 image 不加载未配置 downloadFile 域名的 http 地址。
- * 先下到临时文件，再用本地路径显示。https 原样返回；下载失败时仍用原地址。
- */
-function resolveBannerImage(url: string): Promise<string> {
-  if (!/^http:\/\//i.test(url)) {
-    return Promise.resolve(url);
-  }
-  return new Promise((resolve) => {
-    wx.downloadFile({
-      url,
-      success(res) {
-        if (res.statusCode === 200 && res.tempFilePath) {
-          resolve(res.tempFilePath);
-          return;
-        }
-        resolve(url);
-      },
-      fail() {
-        resolve(url);
-      },
-    });
-  });
-}
 
 /**
  * 首页。
@@ -174,7 +60,7 @@ Component({
             item.id = item.atom.id;
             item.atom.image = toUploadDisplayUrl(item.atom.image);
             pending.push(
-              resolveBannerImage(item.atom.image).then((src) => {
+              resolveImage(item.atom.image).then((src) => {
                 item.atom.image = src;
                 return item;
               }),
@@ -206,7 +92,7 @@ Component({
             item.id = item.atom.id;
             item.atom.image = toUploadDisplayUrl(item.atom.image);
             pending.push(
-              resolveBannerImage(item.atom.image).then((src) => {
+              resolveImage(item.atom.image).then((src) => {
                 item.atom.image = src;
                 return item;
               }),

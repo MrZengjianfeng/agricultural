@@ -1,30 +1,5 @@
 import { GoodsCursorGroup, GoodsCursorPage } from "../types/category";
-import { toUploadDisplayUrl } from "./util";
-
-/**
- * 真机 image 不加载未配置 downloadFile 域名的 http 地址。
- * 先下到临时文件，再用本地路径显示。https 原样返回；下载失败时仍用原地址。
- */
-function resolveGoodsImage(url: string): Promise<string> {
-  if (!/^http:\/\//i.test(url)) {
-    return Promise.resolve(url);
-  }
-  return new Promise((resolve) => {
-    wx.downloadFile({
-      url,
-      success(res) {
-        if (res.statusCode === 200 && res.tempFilePath) {
-          resolve(res.tempFilePath);
-          return;
-        }
-        resolve(url);
-      },
-      fail() {
-        resolve(url);
-      },
-    });
-  });
-}
+import { resolveImage, toUploadDisplayUrl } from "./util";
 
 /** 从 data.list 取出分组。不是数组时当作空分组。 */
 function readGoodsGroups(list: unknown): GoodsCursorGroup[] {
@@ -86,7 +61,7 @@ export function attachGoodsImages(
     goods.forEach((item) => {
       const display = toUploadDisplayUrl(item.coverImage || "");
       pending.push(
-        resolveGoodsImage(display).then((src) => {
+        resolveImage(display).then((src) => {
           item.coverImage = src;
         }),
       );
