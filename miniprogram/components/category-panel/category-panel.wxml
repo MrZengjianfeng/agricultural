@@ -5,6 +5,8 @@
   enhanced
   show-scrollbar="{{false}}"
   scroll-into-view="{{anchor}}"
+  lower-threshold="120"
+  bindscrolltolower="onScrollToLower"
 >
   <block wx:if="{{groups.length}}">
     <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:key="id" id="group-{{group.id}}">
@@ -20,9 +22,17 @@
         bind:add="onAdd"
       />
     </view>
+    <!-- 上拉状态：请求中、还能继续、或已经到底 -->
+    <view class="more">
+      <text wx:if="{{loading}}">加载中</text>
+      <text wx:elif="{{hasMore}}">上拉加载更多</text>
+      <text wx:else>没有更多了</text>
+    </view>
     <!-- 底部留白，最后一张卡片和导航之间留出缝 -->
     <view class="bottom-space"></view>
   </block>
+  <!-- 首屏请求中，避免先闪出空态 -->
+  <view wx:elif="{{loading}}" class="empty">加载中</view>
   <!-- 搜索过滤后没有商品时的空态 -->
   <view wx:else class="empty">没有找到相关商品</view>
 </scroll-view>

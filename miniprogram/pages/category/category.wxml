@@ -21,10 +21,13 @@
       style="height: 100%; display: block;"
       groups="{{groups}}"
       anchor="{{anchor}}"
+      loading="{{loading}}"
+      has-more="{{hasMore}}"
       bind:select="onGoods"
       bind:add="onAdd"
+      bind:loadmore="onLoadMore"
     />
   </view>
-  <!-- 底部导航，当前页为分类，角标显示购物车件数 -->
-  <app-tab-bar current="category" cart-count="{{cartCount}}" />
+  <!-- 底部导航，当前页为分类 -->
+  <app-tab-bar current="category" />
 </view>

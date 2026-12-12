@@ -3,7 +3,7 @@
  * 左图右文：名称、规格在上，价格和加号在下，高度与商品图对齐。
  *
  * 属性：
- * - item 商品对象，需包含 id、name、spec、price、image
+ * - item 商品对象，需包含 id、name、subtitle、origin、price、coverImage
  *
  * 事件：
  * - select 点击卡片主体时触发，detail.item 为当前商品

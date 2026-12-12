@@ -54,3 +54,12 @@ export const fetchCategoryList = (params: any) => {
     data: params,
   });
 };
+
+// 获取商品列表
+export const fetchGoodsCursorPage = (params: any) => {
+  return request({
+    url: "/api/groupInfo/getGoodsCursorPage",
+    method: "GET",
+    data: params,
+  });
+};

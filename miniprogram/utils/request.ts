@@ -22,7 +22,9 @@ function isApiBody(value: unknown): value is ApiBody {
   return !!value && typeof value === "object";
 }
 
-function buildHeader(extra: Record<string, string> = {}): Record<string, string> {
+function buildHeader(
+  extra: Record<string, string> = {},
+): Record<string, string> {
   const header: Record<string, string> = {
     "content-type": "application/json",
     accept: "application/json",
@@ -81,16 +83,46 @@ interface RequestOptions {
   header?: Record<string, string>;
 }
 
-export function request({ url, method = "GET", data, header = {} }: RequestOptions): Promise<unknown> {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/** 去掉对象里值为 null / undefined 的字段。嵌套对象同样处理；0、false、空字符串保留。 */
+function omitNullish(data: RequestOptions["data"]): RequestOptions["data"] {
+  if (Array.isArray(data)) {
+    return data.map((item) =>
+      isPlainObject(item) || Array.isArray(item) ? omitNullish(item) : item,
+    ) as RequestOptions["data"];
+  }
+  if (!isPlainObject(data)) return data;
+  const result: Record<string, unknown> = {};
+  Object.keys(data).forEach((key) => {
+    const value = data[key];
+    if (value === null || value === undefined) return;
+    result[key] =
+      isPlainObject(value) || Array.isArray(value) ? omitNullish(value) : value;
+  });
+  return result;
+}
+
+export function request({
+  url,
+  method = "GET",
+  data,
+  header = {},
+}: RequestOptions): Promise<unknown> {
   const base = BASE_URL.trim().replace(/\/$/, "");
   const fullUrl = /^https?:\/\//i.test(url) ? url : `${base}${url}`;
-  console.log("[request] send", { method, url: fullUrl, data });
+  const payload = omitNullish(data);
+  console.log("[request] send", { method, url: fullUrl, data: payload });
 
   return new Promise((resolve, reject) => {
     wx.request({
       url: fullUrl,
       method,
-      data,
+      data: payload,
       timeout: TIMEOUT,
       header: buildHeader(header),
       success(res) {
@@ -125,7 +157,10 @@ export function request({ url, method = "GET", data, header = {} }: RequestOptio
           return;
         }
 
-        if (isApiBody(body) && Object.prototype.hasOwnProperty.call(body, "data")) {
+        if (
+          isApiBody(body) &&
+          Object.prototype.hasOwnProperty.call(body, "data")
+        ) {
           resolve(unwrapData(body));
           return;
         }

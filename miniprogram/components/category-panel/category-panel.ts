@@ -6,10 +6,13 @@
  * 属性：
  * - groups 分组列表，每组含 id、name、goods
  * - anchor 要滚到的节点 id。页面切换分类时先清空再写入，才能重复滚回顶部
+ * - loading 正在请求商品
+ * - hasMore 接口返回的 hasMore，为 true 时还能上拉
  *
  * 事件：
  * - select 点击商品行时触发，detail.item 为该商品
  * - add 点击加号时触发，detail.item 为该商品
+ * - loadmore 列表滚到底时触发，页面据此请求下一页
  */
 Component({
   properties: {
@@ -22,6 +25,16 @@ Component({
     anchor: {
       type: String,
       value: '',
+    },
+    /** 页面正在请求商品。 */
+    loading: {
+      type: Boolean,
+      value: false,
+    },
+    /** 为 true 时底部显示「上拉加载更多」，否则显示「没有更多了」。 */
+    hasMore: {
+      type: Boolean,
+      value: false,
     },
   },
   methods: {
@@ -38,6 +51,12 @@ Component({
      */
     onAdd(e: WechatMiniprogram.CustomEvent) {
       this.triggerEvent('add', e.detail)
+    },
+    /**
+     * 列表滚到底，交给页面拉下一页。
+     */
+    onScrollToLower() {
+      this.triggerEvent('loadmore')
     },
   },
 })

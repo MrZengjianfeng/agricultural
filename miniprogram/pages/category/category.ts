@@ -1,7 +1,7 @@
 import navLayout from "../../behaviors/nav-layout";
-import { categoryMenus } from "../../data/category";
-import { fetchCategoryList } from "../../services/api";
-import { addCartCount, getCartCount } from "../../utils/cart";
+import { BASE_URL } from "../../config/env";
+import { fetchCategoryList, fetchGoodsCursorPage } from "../../services/api";
+import { addCartCount } from "../../utils/cart";
 
 /** /api/category/getList 返回的 data[].atom。 */
 interface CategoryListAtom {
@@ -29,19 +29,149 @@ interface CategoryListItem {
   isHomeName: string;
 }
 
+/** /api/groupInfo/getGoodsCursorPage 返回的 data.list[].goods 项。 */
+interface GoodsCursorItem {
+  badge: string;
+  coverImage: string;
+  id: number;
+  marketPrice: number;
+  name: string;
+  origin: string;
+  price: number;
+  subtitle: string;
+}
+
+/** /api/groupInfo/getGoodsCursorPage 返回的 data.list 项，右侧一组商品。 */
+interface GoodsCursorGroup {
+  goods: GoodsCursorItem[];
+  id: number;
+  name: string;
+}
+
 /** 商品点击提示所需的字段。 */
 interface GoodsBrief {
   /** 商品名称。 */
   name: string;
   /** 现价，不带人民币符号。 */
-  price: string;
+  price: string | number;
+}
+
+/** 上传文件的访问地址：BASE_URL + /api/uploads/ + 相对路径。已经是 http(s) 的原样返回。 */
+function toUploadDisplayUrl(url: string): string {
+  const path = (url || "").trim();
+  if (!path || /^https?:\/\//i.test(path)) {
+    return path;
+  }
+  const base = BASE_URL.trim().replace(/\/$/, "");
+  return `${base}/api/uploads/${path.replace(/^\//, "")}`;
+}
+
+/**
+ * 真机 image 不加载未配置 downloadFile 域名的 http 地址。
+ * 先下到临时文件，再用本地路径显示。https 原样返回；下载失败时仍用原地址。
+ */
+function resolveGoodsImage(url: string): Promise<string> {
+  if (!/^http:\/\//i.test(url)) {
+    return Promise.resolve(url);
+  }
+  return new Promise((resolve) => {
+    wx.downloadFile({
+      url,
+      success(res) {
+        if (res.statusCode === 200 && res.tempFilePath) {
+          resolve(res.tempFilePath);
+          return;
+        }
+        resolve(url);
+      },
+      fail() {
+        resolve(url);
+      },
+    });
+  });
+}
+
+/** 游标分页的 data。request 已拆掉 code/msg，这里只取 cursor、list、hasMore。 */
+interface GoodsCursorPage {
+  cursor: string | number | undefined | any;
+  list: GoodsCursorGroup[];
+  hasMore: boolean;
+}
+
+/** 从 data.list 取出分组。不是数组时当作空分组。 */
+function readGoodsGroups(list: unknown): GoodsCursorGroup[] {
+  return Array.isArray(list) ? (list as GoodsCursorGroup[]) : [];
+}
+
+/** 按接口字段取 nextCursor、list、hasMore。 */
+function readGoodsCursorPage(res: unknown): GoodsCursorPage {
+  if (!res || typeof res !== "object") {
+    return { cursor: undefined, list: [], hasMore: false };
+  }
+  const body = res as {
+    nextCursor?: unknown;
+    list?: unknown;
+    hasMore?: unknown;
+  };
+  const cursor = body.nextCursor;
+  return {
+    cursor: cursor,
+    list: readGoodsGroups(body.list),
+    hasMore: body.hasMore === true,
+  };
+}
+
+/**
+ * 按 list 里的分组 id 拼接。
+ * 已有这个 id，就把本次 goods 接到该组后面；没有就新增一组。
+ */
+function mergeGoodsGroups(
+  current: GoodsCursorGroup[],
+  incoming: GoodsCursorGroup[],
+): GoodsCursorGroup[] {
+  const next = current.slice();
+  incoming.forEach((group) => {
+    const goods = Array.isArray(group.goods) ? group.goods : [];
+    const index = next.findIndex((item) => item.id === group.id);
+    if (index < 0) {
+      next.push({ ...group, goods: goods.slice() });
+      return;
+    }
+    const prev = next[index];
+    const prevGoods = Array.isArray(prev.goods) ? prev.goods : [];
+    next[index] = {
+      ...prev,
+      goods: prevGoods.concat(goods),
+    };
+  });
+  return next;
+}
+
+/** 把分组里的封面换成可显示地址，再交给页面 setData。 */
+function attachGoodsImages(
+  groups: GoodsCursorGroup[],
+): Promise<GoodsCursorGroup[]> {
+  const pending: Array<Promise<void>> = [];
+  groups.forEach((group) => {
+    const goods = Array.isArray(group.goods) ? group.goods : [];
+    group.goods = goods;
+    goods.forEach((item) => {
+      const display = toUploadDisplayUrl(item.coverImage || "");
+      pending.push(
+        resolveGoodsImage(display).then((src) => {
+          item.coverImage = src;
+        }),
+      );
+    });
+  });
+  return Promise.all(pending).then(() => groups);
 }
 
 /**
  * 分类页。
  * 顶栏标题、搜索、左侧菜单、右侧商品和底部导航拼在这一页。
- * 默认展示「时令蔬菜 / 叶菜类」。从首页带 ?name= 进来时，改选对应分类。
- * 购物车角标在挂载和每次显示时从本地存储读取。
+ * 左侧分类来自分类列表，右侧分组来自商品游标分页的 list。
+ * 右侧滑到底时用当前 page、pageSize、cursor 继续请求，把下一页按分组 id 并进已有列表。
  */
 Component({
   behaviors: [navLayout],
@@ -50,43 +180,33 @@ Component({
     categories: [] as CategoryListItem[],
     /** 当前选中的分类 id。未选中时为空，选中后为 atom.id。 */
     currentId: null as number | null,
-    /** 右侧正在展示的分组。仍用本地菜单，这次不随左侧接口结果改变。 */
-    groups: categoryMenus[0].groups,
+    /** 右侧分组，使用商品游标分页接口返回的 list。 */
+    groups: [] as GoodsCursorGroup[],
     /** 右侧滚动定位的节点 id，切换分类时用来回到列表顶部。 */
     anchor: "",
-    /** 底部购物车角标，进入页面后会被本地存储覆盖。 */
-    cartCount: 2,
-  },
-  lifetimes: {
-    /**
-     * 首次进入时同步购物车件数。
-     * 默认值只是设计稿上的占位，存储里可能已经被加购改过。
-     */
-    attached() {
-      this.setData({ cartCount: getCartCount() });
-    },
-  },
-  pageLifetimes: {
-    /**
-     * 从其他页加购后再回到分类页时，刷新角标。
-     */
-    show() {
-      this.setData({ cartCount: getCartCount() });
-    },
+    /** 商品游标分页的页码，从 1 开始，成功后再加 1。 */
+    page: 1,
+    /** 每页条数，和 cursor 一起传给商品分页接口。 */
+    pageSize: 10,
+    /** 下一页游标。首次和切换分类时为空，之后用接口返回的 cursor。 */
+    cursor: undefined as string | number | undefined,
+    /** 右侧商品请求进行中，避免上拉连发。 */
+    loading: false,
+    /** 接口返回的 hasMore。为 true 时右侧还能上拉。 */
+    hasMore: false,
   },
   methods: {
     /**
-     * 读取首页传来的分类名。
-     * name 经过 encodeURIComponent，这里解码后按菜单名称匹配。
-     * 匹配不到，或就是默认的时令蔬菜时，保持初始数据。
-     * @param query 页面查询参数，name 为可选的分类名
+     * 进入分类页时拉取左侧分类。
+     * 分类返回后按第一项的 atom.id 加载右侧分组。
+     * @param query 页面查询参数
      */
     onLoad(query: Record<string, string | undefined>) {
       this.loadCategories("");
     },
     /**
      * 点击左侧分类。
-     * 右侧分组仍按原来的本地菜单展示，这里只把 currentId 写成点中项的 atom.id。
+     * 选中项的 atom.id 写入 currentId，并按这个分类重新拉右侧分组。
      * @param e category-sidebar 的 change 事件，detail.id 为 atom.id
      */
     onCategoryChange(e: WechatMiniprogram.CustomEvent<{ id: number }>) {
@@ -94,16 +214,35 @@ Component({
       if (!Number.isFinite(selectId)) {
         return;
       }
-      this.setData({ currentId: selectId });
+
+      this.setData({
+        currentId: selectId,
+        groups: [],
+        anchor: "",
+        page: 1,
+        cursor: undefined,
+        hasMore: false,
+        loading: true,
+      });
+      this.loadGoods();
     },
     /**
      * 拉取左侧分类。
      * nameLike 用搜索框内容，空字符串表示不过滤名称。
      * isDisabled、isDelete 固定传 0。列表原样写入 categories，currentId 取第一项的 atom.id。
+     * 有选中分类时，接着按该 id 拉右侧分组。
      * 请求失败时 request 已经提示，这里保持当前列表。
      * @param nameLike 分类名称关键字
      */
     loadCategories(nameLike: string) {
+      this.setData({
+        groups: [],
+        anchor: "",
+        page: 1,
+        cursor: undefined,
+        hasMore: false,
+        loading: true,
+      });
       fetchCategoryList({
         nameLike,
         isDisabled: 0,
@@ -112,16 +251,82 @@ Component({
         .then((res: unknown) => {
           const categories: CategoryListItem[] = Array.isArray(res) ? res : [];
           const first = categories[0];
+          const currentId = first && first.atom ? first.atom.id : null;
           this.setData({
             categories,
-            currentId: first && first.atom ? first.atom.id : null,
+            currentId,
           });
+          this.loadGoods();
         })
         .catch(() => {});
     },
     /**
+     * 用外面组好的参数请求右侧分组，这里只处理返回数据。
+     * 返回取 data.cursor、data.list、data.hasMore。cursor 留给下一页，list 作为分组。
+     * 按 list 里的 id 拼接：已有分组就把本次 goods 接进该组，没有就新增一组。
+     * hasMore 为 false 时不再上拉。
+     * 封面先补上传地址，http 再下到本地后显示。
+     * 分类已经切走时丢掉这次结果。请求失败时 request 已经提示。
+     * @param params categoryId、page、pageSize、cursor
+     */
+    loadGoods() {
+      let params = {
+        categoryId: this.data.currentId,
+        page: this.data.page,
+        pageSize: this.data.pageSize,
+        cursor: this.data.cursor || undefined,
+      };
+      fetchGoodsCursorPage(params)
+        .then((res: unknown) => {
+          console.log("res==", res);
+          if (Number(this.data.currentId) !== params.categoryId) {
+            return {
+              list: [],
+              cursor: undefined,
+              hasMore: false,
+            };
+          }
+          const pageData = readGoodsCursorPage(res);
+          return attachGoodsImages(pageData.list).then((list) => ({
+            list,
+            cursor: pageData.cursor || undefined,
+            hasMore: pageData.hasMore,
+          }));
+        })
+        .then((payload) => {
+          this.setData({
+            groups: mergeGoodsGroups(this.data.groups, payload.list || []),
+            cursor: payload.cursor || undefined,
+            hasMore: payload.hasMore,
+            loading: false,
+          });
+        })
+        .catch(() => {
+          this.setData({ loading: false });
+        });
+    },
+    /**
+     * 右侧列表滑到底，用下一页的 page、当前 pageSize 和 cursor 再请求。
+     * 首次进入仍由 loadGoods 用 page 1 拉取。这里先把 page 加 1，再交给 loadGoods。
+     */
+    onLoadMore() {
+      const categoryId = Number(this.data.currentId);
+      if (
+        !Number.isFinite(categoryId) ||
+        this.data.loading ||
+        !this.data.hasMore
+      ) {
+        return;
+      }
+      this.setData({
+        loading: true,
+        page: this.data.page + 1,
+      });
+      this.loadGoods();
+    },
+    /**
      * 搜索分类。
-     * 关键字作为 nameLike 重新请求左侧分类。右侧分组先不随搜索改变。
+     * 关键字作为 nameLike 重新请求左侧分类，右侧分组跟着新的选中分类刷新。
      * @param e search-bar 的 search 事件，detail.value 为输入内容
      */
     onSearch(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -138,11 +343,10 @@ Component({
     },
     /**
      * 点击商品加号。
-     * 本地件数加 1，同时刷新底部角标。
+     * 本地件数加 1。
      */
     onAdd() {
-      const cartCount = addCartCount(1);
-      this.setData({ cartCount });
+      addCartCount(1);
       wx.showToast({ title: "已加入购物车", icon: "success" });
     },
   },
