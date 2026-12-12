@@ -4,7 +4,7 @@
   <view class="nav" style="padding-top: {{statusBarHeight}}px;">
     <view class="title" style="height: {{navBarHeight}}px;">分类</view>
   </view>
-  <!-- 搜索框：可搜左侧分类名，也可搜商品名和规格 -->
+  <!-- 搜索框：关键字作为 nameLike 查询左侧分类 -->
   <search-bar placeholder="搜索分类或商品" bind:search="onSearch" />
   <view class="main">
     <!-- 左侧分类。style 写在组件上，是为了让宿主节点撑满这一列的高度 -->

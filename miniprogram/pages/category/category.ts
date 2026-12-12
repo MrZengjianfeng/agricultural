@@ -1,19 +1,40 @@
-import navLayout from '../../behaviors/nav-layout'
-import { categoryMenus, filterGroups } from '../../data/category'
-import { addCartCount, getCartCount } from '../../utils/cart'
+import navLayout from "../../behaviors/nav-layout";
+import { categoryMenus } from "../../data/category";
+import { fetchCategoryList } from "../../services/api";
+import { addCartCount, getCartCount } from "../../utils/cart";
 
-/** 左侧菜单只需要 id 和名称，分组数据留在页面里按选中项取出。 */
-const categories = categoryMenus.map((item) => ({
-  id: item.id,
-  name: item.name,
-}))
+/** /api/category/getList 返回的 data[].atom。 */
+interface CategoryListAtom {
+  createId: number;
+  createTime: string;
+  id: number;
+  image: string;
+  isDelete: number;
+  isDisabled: number;
+  isHome: number;
+  name: string;
+  sort: number;
+  updateId: number;
+  updateTime: string;
+}
+
+/**
+ * /api/category/getList 返回的 data 项。
+ * request 已拆掉 code/msg，页面拿到的就是这个数组，不再改成旧的 id、name。
+ */
+interface CategoryListItem {
+  atom: CategoryListAtom;
+  isDeleteName: string;
+  isDisabledName: string;
+  isHomeName: string;
+}
 
 /** 商品点击提示所需的字段。 */
 interface GoodsBrief {
   /** 商品名称。 */
-  name: string
+  name: string;
   /** 现价，不带人民币符号。 */
-  price: string
+  price: string;
 }
 
 /**
@@ -25,14 +46,14 @@ interface GoodsBrief {
 Component({
   behaviors: [navLayout],
   data: {
-    /** 左侧分类，条目超出一屏后可滚动。 */
-    categories,
-    /** 当前选中的分类 id，默认时令蔬菜。 */
-    currentId: categoryMenus[0].id,
-    /** 右侧正在展示的分组。搜索命中商品时这里是过滤结果。 */
+    /** 左侧分类，直接使用分类列表接口返回的 data。 */
+    categories: [] as CategoryListItem[],
+    /** 当前选中的分类 id。未选中时为空，选中后为 atom.id。 */
+    currentId: null as number | null,
+    /** 右侧正在展示的分组。仍用本地菜单，这次不随左侧接口结果改变。 */
     groups: categoryMenus[0].groups,
     /** 右侧滚动定位的节点 id，切换分类时用来回到列表顶部。 */
-    anchor: '',
+    anchor: "",
     /** 底部购物车角标，进入页面后会被本地存储覆盖。 */
     cartCount: 2,
   },
@@ -42,7 +63,7 @@ Component({
      * 默认值只是设计稿上的占位，存储里可能已经被加购改过。
      */
     attached() {
-      this.setData({ cartCount: getCartCount() })
+      this.setData({ cartCount: getCartCount() });
     },
   },
   pageLifetimes: {
@@ -50,7 +71,7 @@ Component({
      * 从其他页加购后再回到分类页时，刷新角标。
      */
     show() {
-      this.setData({ cartCount: getCartCount() })
+      this.setData({ cartCount: getCartCount() });
     },
   },
   methods: {
@@ -61,84 +82,68 @@ Component({
      * @param query 页面查询参数，name 为可选的分类名
      */
     onLoad(query: Record<string, string | undefined>) {
-      if (!query.name) {
-        return
-      }
-      const name = decodeURIComponent(query.name)
-      const menu = categoryMenus.find((item) => item.name === name)
-      if (!menu || menu.id === categoryMenus[0].id) {
-        return
-      }
-      this.showCategory(menu.id)
+      this.loadCategories("");
     },
     /**
-     * 展示某个分类的分组。
-     * keyword 有值时只保留名称或规格命中的商品，并滚到过滤后的第一组。
-     * 先把 anchor 清空再写入，否则连续两次定位到同一个 id 时滚动不会发生。
-     * @param id 分类 id
-     * @param keyword 商品关键字，为空表示展示该分类的全部商品
+     * 点击左侧分类。
+     * 右侧分组仍按原来的本地菜单展示，这里只把 currentId 写成点中项的 atom.id。
+     * @param e category-sidebar 的 change 事件，detail.id 为 atom.id
      */
-    showCategory(id: string, keyword = '') {
-      const menu = categoryMenus.find((item) => item.id === id) || categoryMenus[0]
-      const groups = keyword ? filterGroups(menu.groups, keyword) : menu.groups
-      const anchor = groups[0] ? `group-${groups[0].id}` : ''
-      this.setData({ currentId: menu.id, groups, anchor: '' }, () => {
-        this.setData({ anchor })
+    onCategoryChange(e: WechatMiniprogram.CustomEvent<{ id: number }>) {
+      const selectId = Number(e.detail.id);
+      if (!Number.isFinite(selectId)) {
+        return;
+      }
+      this.setData({ currentId: selectId });
+    },
+    /**
+     * 拉取左侧分类。
+     * nameLike 用搜索框内容，空字符串表示不过滤名称。
+     * isDisabled、isDelete 固定传 0。列表原样写入 categories，currentId 取第一项的 atom.id。
+     * 请求失败时 request 已经提示，这里保持当前列表。
+     * @param nameLike 分类名称关键字
+     */
+    loadCategories(nameLike: string) {
+      fetchCategoryList({
+        nameLike,
+        isDisabled: 0,
+        isDelete: 0,
       })
+        .then((res: unknown) => {
+          const categories: CategoryListItem[] = Array.isArray(res) ? res : [];
+          const first = categories[0];
+          this.setData({
+            categories,
+            currentId: first && first.atom ? first.atom.id : null,
+          });
+        })
+        .catch(() => {});
     },
     /**
-     * 点击左侧分类，展示该分类的全部商品。
-     * @param e category-sidebar 的 change 事件，detail.id 为分类 id
-     */
-    onCategoryChange(e: WechatMiniprogram.CustomEvent<{ id: string }>) {
-      this.showCategory(e.detail.id)
-    },
-    /**
-     * 搜索分类或商品。
-     * 空关键字提示输入。先匹配左侧分类名，命中就切换分类；
-     * 否则在当前分类里按商品名和规格过滤；当前分类没有时，再找其他分类。
-     * 都没有命中则提示，并保留当前列表。
+     * 搜索分类。
+     * 关键字作为 nameLike 重新请求左侧分类。右侧分组先不随搜索改变。
      * @param e search-bar 的 search 事件，detail.value 为输入内容
      */
     onSearch(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
-      const keyword = (e.detail.value || '').trim()
-      if (!keyword) {
-        wx.showToast({ title: '请输入分类或商品', icon: 'none' })
-        return
-      }
-      const byName = categoryMenus.find((item) => item.name.indexOf(keyword) >= 0)
-      if (byName) {
-        this.showCategory(byName.id)
-        return
-      }
-      const current = categoryMenus.find((item) => item.id === this.data.currentId) || categoryMenus[0]
-      if (filterGroups(current.groups, keyword).length) {
-        this.showCategory(current.id, keyword)
-        return
-      }
-      const other = categoryMenus.find((item) => filterGroups(item.groups, keyword).length > 0)
-      if (other) {
-        this.showCategory(other.id, keyword)
-        return
-      }
-      wx.showToast({ title: '没有找到相关商品', icon: 'none' })
+      const keyword = (e.detail.value || "").trim();
+      this.loadCategories(keyword);
     },
     /**
      * 点击商品行，提示名称和价格。
      * @param e category-panel 转发的 select 事件
      */
     onGoods(e: WechatMiniprogram.CustomEvent<{ item: GoodsBrief }>) {
-      const { item } = e.detail
-      wx.showToast({ title: `${item.name} ¥${item.price}`, icon: 'none' })
+      const { item } = e.detail;
+      wx.showToast({ title: `${item.name} ¥${item.price}`, icon: "none" });
     },
     /**
      * 点击商品加号。
      * 本地件数加 1，同时刷新底部角标。
      */
     onAdd() {
-      const cartCount = addCartCount(1)
-      this.setData({ cartCount })
-      wx.showToast({ title: '已加入购物车', icon: 'success' })
+      const cartCount = addCartCount(1);
+      this.setData({ cartCount });
+      wx.showToast({ title: "已加入购物车", icon: "success" });
     },
   },
-})
+});

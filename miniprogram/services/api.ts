@@ -45,3 +45,12 @@ export const fetchCategoryInHome = () => {
     data: {},
   });
 };
+
+// 获取分类列表
+export const fetchCategoryList = (params: any) => {
+  return request({
+    url: "/api/category/getList",
+    method: "GET",
+    data: params,
+  });
+};

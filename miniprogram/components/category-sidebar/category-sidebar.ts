@@ -4,8 +4,8 @@
  * 每项固定高度，分类超出一屏时在本列上下滚动。
  *
  * 属性：
- * - categories 菜单项，每项需包含 id、name
- * - currentId 当前选中项的 id
+ * - categories 菜单项，名称为 atom.name，唯一标识为 atom.id
+ * - currentId 当前选中项的 atom.id，数字
  *
  * 事件：
  * - change 点中另一项时触发，detail.id 为分类 id，detail.name 为分类名。
@@ -18,29 +18,33 @@ Component({
       type: Array,
       value: [],
     },
-    /** 当前高亮分类的 id。 */
+    /** 当前高亮分类的 atom.id。用数字，避免传进来时被转成字符串。 */
     currentId: {
-      type: String,
-      value: '',
+      type: Number,
+      value: 0,
     },
   },
   methods: {
     /**
      * 切换分类。
      * 没有 id、或点的就是当前项时直接返回，避免右侧列表无意义刷新。
-     * @param e 点击事件，dataset.id 为分类 id
+     * @param e 点击事件，dataset.id 为 atom.id
      */
     onTap(e: WechatMiniprogram.TouchEvent) {
-      const id = String(e.currentTarget.dataset.id || '')
-      if (!id || id === this.properties.currentId) {
+      const id = Number(e.currentTarget.dataset.id)
+      if (!Number.isFinite(id) || id === Number(this.properties.currentId)) {
         return
       }
-      const categories = this.properties.categories as Array<{ id: string; name: string }>
-      const item = categories.find((category) => category.id === id)
-      if (!item) {
+      const categories = this.properties.categories as Array<{
+        atom?: { id?: number; name?: string }
+      }>
+      const item = categories.find(
+        (category) => Number(category.atom && category.atom.id) === id,
+      )
+      if (!item || !item.atom) {
         return
       }
-      this.triggerEvent('change', { id: item.id, name: item.name })
+      this.triggerEvent('change', { id, name: item.atom.name })
     },
   },
 })
