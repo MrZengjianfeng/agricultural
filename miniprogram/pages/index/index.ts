@@ -1,7 +1,7 @@
-import { BASE_URL } from "../../config/env";
 import { farmGoods, freshGoods, FLASH_SECONDS } from "../../data/home";
 import { fetchBannerList, fetchCategoryInHome } from "../../services/api";
 import { addCartCount, getCartCount } from "../../utils/cart";
+import { toUploadDisplayUrl } from "../../utils/util";
 
 /** 配送地址可选项，点击顶栏地址后在操作菜单中展示。 */
 const LOCATIONS = ["杭州·西湖", "杭州·滨江", "杭州·余杭", "上海·浦东"];
@@ -95,16 +95,6 @@ function isHomeCategory(value: unknown): value is HomeCategory {
     !!atom.name.trim() &&
     typeof atom.image === "string"
   );
-}
-
-/** 上传文件的访问地址：BASE_URL + /api/uploads/ + 相对路径。已经是 http(s) 的原样返回。 */
-function toUploadDisplayUrl(url: string): string {
-  const path = (url || "").trim();
-  if (!path || /^https?:\/\//i.test(path)) {
-    return path;
-  }
-  const base = BASE_URL.trim().replace(/\/$/, "");
-  return `${base}/api/uploads/${path.replace(/^\//, "")}`;
 }
 
 /**

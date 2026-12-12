@@ -11,6 +11,8 @@
  * - change 点中另一项时触发，detail.id 为分类 id，detail.name 为分类名。
  *   再次点中当前项不会触发。
  */
+import { CategoryListItem } from "../../types/category";
+
 Component({
   properties: {
     /** 左侧分类，顺序与设计稿一致。 */
@@ -35,9 +37,7 @@ Component({
       if (!Number.isFinite(id) || id === Number(this.properties.currentId)) {
         return
       }
-      const categories = this.properties.categories as Array<{
-        atom?: { id?: number; name?: string }
-      }>
+      const categories = this.properties.categories as CategoryListItem[]
       const item = categories.find(
         (category) => Number(category.atom && category.atom.id) === id,
       )
