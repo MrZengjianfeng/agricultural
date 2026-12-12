@@ -27,3 +27,11 @@ export const fetchSendSms = (params: any) => {
     data: params,
   });
 };
+
+export const fetchBannerList = () => {
+  return request({
+    url: "/api/banner/getUseList",
+    method: "GET",
+    data: {},
+  });
+};

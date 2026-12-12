@@ -3,7 +3,7 @@
  * 自动循环播放，左下角叠标题、副标题和按钮，图片下方用圆点表示当前项。
  *
  * 属性：
- * - banners 轮播列表，项需包含 id、title、subtitle、action、image
+ * - banners 轮播列表，项为接口 data 元素，图片在 atom.image，唯一标识在 atom.id
  *
  * 事件：
  * - action 点击某一帧时触发，detail.item 为该帧的完整数据
@@ -35,11 +35,18 @@ Component({
      */
     onTap(e: WechatMiniprogram.TouchEvent) {
       const index = Number(e.currentTarget.dataset.index)
-      const banners = this.properties.banners as Array<Record<string, string>>
+      const banners = this.properties.banners as Array<Record<string, unknown>>
       const item = banners[index]
       if (item) {
         this.triggerEvent('action', { item })
       }
+    },
+    /**
+     * 图片加载失败时打出原因。真机上失败是静默的，控制台能看到域名或地址错误。
+     * @param e image 的 error 事件，detail.errMsg 为失败原因
+     */
+    onImageError(e: { detail: { errMsg: string } }) {
+      console.log('[promo-banner] image error', e.detail.errMsg)
     },
   },
 })

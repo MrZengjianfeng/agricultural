@@ -82,7 +82,8 @@ interface RequestOptions {
 }
 
 export function request({ url, method = "GET", data, header = {} }: RequestOptions): Promise<unknown> {
-  const fullUrl = url.startsWith("http") ? url : `${BASE_URL}${url}`;
+  const base = BASE_URL.trim().replace(/\/$/, "");
+  const fullUrl = /^https?:\/\//i.test(url) ? url : `${base}${url}`;
   console.log("[request] send", { method, url: fullUrl, data });
 
   return new Promise((resolve, reject) => {

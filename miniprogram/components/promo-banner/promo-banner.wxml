@@ -1,6 +1,8 @@
 <!-- 促销轮播：自动播放，下方圆点跟随当前帧 -->
 <view class="wrap">
+  <!-- 有数据再挂载。空 swiper 先创建时，真机不会在 src 补上后重绘图片 -->
   <swiper
+    wx:if="{{banners.length}}"
     class="swiper"
     circular
     autoplay
@@ -8,16 +10,15 @@
     duration="{{450}}"
     bindchange="onChange"
   >
-    <!-- 单帧：背景图、左侧遮罩，以及标题、副标题、按钮 -->
-    <swiper-item wx:for="{{banners}}" wx:key="id">
+    <!-- 单帧：背景图取 atom.image。swiper-item 与 image 用固定高度，真机百分比高度是 0 -->
+    <swiper-item wx:for="{{banners}}" wx:for-item="item" wx:key="id">
       <view class="slide" data-index="{{index}}" bindtap="onTap">
-        <image class="photo" src="{{item.image}}" mode="aspectFill" />
-        <view class="mask"></view>
-        <view class="copy">
-          <text class="headline">{{item.title}}</text>
-          <text class="sub">{{item.subtitle}}</text>
-          <view class="btn">{{item.action}}</view>
-        </view>
+        <image
+          class="photo"
+          src="{{item.atom.image}}"
+          mode="aspectFill"
+          binderror="onImageError"
+        />
       </view>
     </swiper-item>
   </swiper>
