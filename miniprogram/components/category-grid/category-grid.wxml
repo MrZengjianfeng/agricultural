@@ -9,8 +9,13 @@
     hover-class="pressed"
   >
     <view class="circle">
-      <image class="photo" src="{{item.image}}" mode="aspectFill" />
+      <image
+        class="photo"
+        src="{{item.atom.image}}"
+        mode="aspectFill"
+        binderror="onImageError"
+      />
     </view>
-    <text class="label">{{item.name}}</text>
+    <text class="label">{{item.atom.name}}</text>
   </view>
 </view>

@@ -3,7 +3,7 @@
  * 固定四列，图标为圆形图片，下方是分类名。
  *
  * 属性：
- * - categories 分类列表，项需包含 id、name、image
+ * - categories 分类列表，项为接口 data 元素，名称在 atom.name，图片在 atom.image，唯一标识在 atom.id
  *
  * 事件：
  * - select 点击某个分类时触发，detail.item 为该分类
@@ -28,6 +28,13 @@ Component({
       if (item) {
         this.triggerEvent('select', { item })
       }
+    },
+    /**
+     * 图片加载失败时打出原因。真机上失败是静默的，控制台能看到域名或地址错误。
+     * @param e image 的 error 事件，detail.errMsg 为失败原因
+     */
+    onImageError(e: { detail: { errMsg: string } }) {
+      console.log('[category-grid] image error', e.detail.errMsg)
     },
   },
 })

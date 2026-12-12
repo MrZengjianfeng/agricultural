@@ -1,11 +1,6 @@
 import { BASE_URL } from "../../config/env";
-import {
-  categories,
-  farmGoods,
-  freshGoods,
-  FLASH_SECONDS,
-} from "../../data/home";
-import { fetchBannerList } from "../../services/api";
+import { farmGoods, freshGoods, FLASH_SECONDS } from "../../data/home";
+import { fetchBannerList, fetchCategoryInHome } from "../../services/api";
 import { addCartCount, getCartCount } from "../../utils/cart";
 
 /** 配送地址可选项，点击顶栏地址后在操作菜单中展示。 */
@@ -50,6 +45,31 @@ interface HomeBanner {
   updateName: string;
 }
 
+/** /api/category/getCategoryInHome 返回的 data[].atom。 */
+interface HomeCategoryAtom {
+  createId: number;
+  createTime: string;
+  id: number;
+  image: string;
+  isDisabled: number;
+  isHome: number;
+  name: string;
+  sort: number;
+  updateId: number;
+  updateTime: string;
+}
+
+/** /api/category/getCategoryInHome 返回的 data 项。 */
+interface HomeCategory {
+  /** 分类唯一键，取 atom.id，给 wx:key 用。 */
+  id: number;
+  atom: HomeCategoryAtom;
+  createName: string;
+  isDisabledName: string;
+  isHomeName: string;
+  updateName: string;
+}
+
 function isHomeBanner(value: unknown): value is HomeBanner {
   if (!value || typeof value !== "object") {
     return false;
@@ -60,6 +80,20 @@ function isHomeBanner(value: unknown): value is HomeBanner {
     typeof atom === "object" &&
     typeof atom.image === "string" &&
     !!atom.image.trim()
+  );
+}
+
+function isHomeCategory(value: unknown): value is HomeCategory {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const atom = (value as HomeCategory).atom;
+  return (
+    !!atom &&
+    typeof atom === "object" &&
+    typeof atom.name === "string" &&
+    !!atom.name.trim() &&
+    typeof atom.image === "string"
   );
 }
 
@@ -101,7 +135,7 @@ function resolveBannerImage(url: string): Promise<string> {
 /**
  * 首页。
  * 负责拼装导航、搜索、轮播、分类、今日鲜摘和农场直发，并处理这些模块抛出的事件。
- * 轮播来自 fetchBannerList，其余商品数据来自 data/home.ts，购物车件数来自本地存储。
+ * 轮播来自 fetchBannerList，分类来自 fetchCategoryInHome，其余商品数据来自 data/home.ts，购物车件数来自本地存储。
  */
 Component({
   data: {
@@ -109,8 +143,8 @@ Component({
     location: "杭州·西湖",
     /** 顶部轮播，进入页面后由接口填充。 */
     banners: [] as HomeBanner[],
-    /** 八宫格分类。 */
-    categories,
+    /** 首页分类，进入页面后由接口填充。 */
+    categories: [] as HomeCategory[],
     /** 今日鲜摘商品。 */
     freshGoods,
     /** 农场直发商品。 */
@@ -122,12 +156,13 @@ Component({
   },
   pageLifetimes: {
     /**
-     * 每次显示首页时同步购物车角标，并重新拉取轮播。
+     * 每次显示首页时同步购物车角标，并重新拉取轮播和分类。
      * 其他页面也可能改过件数，回到首页要用最新值。
      */
     show() {
       this.setData({ cartCount: getCartCount() });
       this.loadBanners();
+      this.loadCategories();
     },
   },
   methods: {
@@ -152,13 +187,46 @@ Component({
               resolveBannerImage(item.atom.image).then((src) => {
                 item.atom.image = src;
                 return item;
-              })
+              }),
             );
           }
           return Promise.all(pending);
         })
         .then((list) => {
           this.setData({ banners: list || [] });
+        })
+        .catch(() => {});
+    },
+    /**
+     * 拉取首页分类。
+     * 列表直接用接口 data。图片和轮播一样：相对路径补上传地址，http 先下到本地再显示。
+     * 图片地址整理完后，超过 8 条只保留前 8 条。
+     * 请求失败时 request 已经提示，这里保持当前列表。
+     */
+    loadCategories() {
+      fetchCategoryInHome()
+        .then((res: any) => {
+          const source = Array.isArray(res) ? res : [];
+          const pending: Array<Promise<HomeCategory>> = [];
+          for (let i = 0; i < source.length; i++) {
+            const item = source[i] as HomeCategory;
+            if (!isHomeCategory(item)) {
+              continue;
+            }
+            item.id = item.atom.id;
+            item.atom.image = toUploadDisplayUrl(item.atom.image);
+            pending.push(
+              resolveBannerImage(item.atom.image).then((src) => {
+                item.atom.image = src;
+                return item;
+              }),
+            );
+          }
+          return Promise.all(pending);
+        })
+        .then((list) => {
+          const categories = (list || []).slice(0, 8);
+          this.setData({ categories });
         })
         .catch(() => {});
     },
@@ -207,10 +275,10 @@ Component({
     },
     /**
      * 点击分类入口，进入分类页并带上分类名。
-     * @param e category-grid 的 select 事件，detail.item.name 为分类名
+     * @param e category-grid 的 select 事件，detail.item.atom.name 为分类名
      */
-    onCategory(e: WechatMiniprogram.CustomEvent<{ item: { name: string } }>) {
-      const name = encodeURIComponent(e.detail.item.name);
+    onCategory(e: WechatMiniprogram.CustomEvent<{ item: HomeCategory }>) {
+      const name = encodeURIComponent(e.detail.item.atom.name);
       wx.reLaunch({ url: `/pages/category/category?name=${name}` });
     },
     /**

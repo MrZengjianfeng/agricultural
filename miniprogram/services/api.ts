@@ -28,9 +28,19 @@ export const fetchSendSms = (params: any) => {
   });
 };
 
+// 获取首页轮播图
 export const fetchBannerList = () => {
   return request({
     url: "/api/banner/getUseList",
+    method: "GET",
+    data: {},
+  });
+};
+
+// 获取分类列表 在首页显示的
+export const fetchCategoryInHome = () => {
+  return request({
+    url: "/api/category/getCategoryInHome",
     method: "GET",
     data: {},
   });
