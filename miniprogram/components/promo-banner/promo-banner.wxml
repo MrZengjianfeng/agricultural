@@ -1,4 +1,4 @@
-<!-- 促销轮播：自动播放，下方圆点跟随当前帧 -->
+<!-- 促销轮播：自动播放，下方圆点跟随当前帧。没数据时也占住同样高度，避免列表到达后把下方内容顶下去 -->
 <view class="wrap">
   <!-- 有数据再挂载。空 swiper 先创建时，真机不会在 src 补上后重绘图片 -->
   <swiper
@@ -22,7 +22,9 @@
       </view>
     </swiper-item>
   </swiper>
-  <!-- 指示点，current 与当前帧下标一致时高亮 -->
+  <!-- 空数据占位，尺寸与轮播一致 -->
+  <view wx:else class="swiper placeholder"></view>
+  <!-- 指示点区域固定高度。current 与当前帧下标一致时高亮 -->
   <view class="dots">
     <view
       wx:for="{{banners}}"

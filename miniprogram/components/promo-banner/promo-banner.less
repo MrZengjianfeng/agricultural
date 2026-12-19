@@ -1,7 +1,13 @@
 @import '../../styles/theme.less';
 
+:host {
+  display: block;
+}
+
 .wrap {
+  height: 282rpx;
   padding-top: 8rpx;
+  box-sizing: border-box;
 }
 
 .swiper {
@@ -9,6 +15,10 @@
   margin: 0 24rpx;
   border-radius: 24rpx;
   overflow: hidden;
+}
+
+.placeholder {
+  background: #efe8d8;
 }
 
 /* 真机上 swiper-item 不继承 swiper 高度，内部再用 100% 会把图片压成 0 */
@@ -79,6 +89,7 @@ swiper-item,
   display: flex;
   justify-content: center;
   align-items: center;
+  height: 12rpx;
   margin-top: 14rpx;
 }
 

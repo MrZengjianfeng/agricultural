@@ -7,9 +7,9 @@ const { miniProgram } = wx.getAccountInfoSync();
 export const ENV_VERSION = miniProgram.envVersion;
 
 const BASE_URL_MAP = {
-  develop: "http://192.168.3.5:8081",
-  trial: "http://192.168.3.5:8081",
-  release: "http://192.168.3.5:8081",
+  develop: "http://120.26.113.14:8081",
+  trial: "http://120.26.113.14:8081",
+  release: "http://120.26.113.14:8081",
 };
 
 export const BASE_URL = BASE_URL_MAP[ENV_VERSION] || BASE_URL_MAP.release;

@@ -7,10 +7,12 @@
  *
  * 事件：
  * - action 点击某一帧时触发，detail.item 为该帧的完整数据
+ *
+ * 空数组时仍保留轮播和圆点的高度，等数据到达后再挂载 swiper。
  */
 Component({
   properties: {
-    /** 轮播数据。空数组时不渲染内容。 */
+    /** 轮播数据。空数组时只显示同尺寸占位。 */
     banners: {
       type: Array,
       value: [],

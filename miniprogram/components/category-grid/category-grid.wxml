@@ -1,21 +1,23 @@
-<!-- 分类八宫格，每项是圆形图标加名称 -->
+<!-- 分类八宫格，固定 8 格。没数据时也占住两行高度，避免列表到达后把下方内容顶下去 -->
 <view class="grid">
   <view
     class="item"
-    wx:for="{{categories}}"
-    wx:key="id"
+    wx:for="{{slots}}"
+    wx:for-item="item"
+    wx:key="index"
     data-index="{{index}}"
     bindtap="onTap"
-    hover-class="pressed"
+    hover-class="{{item ? 'pressed' : ''}}"
   >
     <view class="circle">
       <image
+        wx:if="{{item}}"
         class="photo"
         src="{{item.atom.image}}"
         mode="aspectFill"
         binderror="onImageError"
       />
     </view>
-    <text class="label">{{item.atom.name}}</text>
+    <text class="label">{{item ? item.atom.name : ''}}</text>
   </view>
 </view>
