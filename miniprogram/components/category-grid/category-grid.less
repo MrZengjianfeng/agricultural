@@ -21,18 +21,25 @@
   margin-bottom: 28rpx;
 }
 
-.circle {
+.icon {
   width: 104rpx;
   height: 104rpx;
-  border-radius: 50%;
+  border-radius: @radius;
   overflow: hidden;
   background: #fffdf8;
   box-shadow: 0 6rpx 16rpx rgba(70, 55, 20, 0.06);
 }
 
+.icon-empty {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
 .photo {
   width: 100%;
   height: 100%;
+  border-radius: @radius;
 }
 
 .label {

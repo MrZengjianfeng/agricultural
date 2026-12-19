@@ -9,7 +9,7 @@
     bindtap="onTap"
     hover-class="{{item ? 'pressed' : ''}}"
   >
-    <view class="circle">
+    <view class="icon {{item ? '' : 'icon-empty'}}">
       <image
         wx:if="{{item}}"
         class="photo"
